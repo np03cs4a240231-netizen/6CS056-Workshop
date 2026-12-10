@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Course;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -10,6 +11,30 @@ use Illuminate\View\View;
 
 class CourseController extends Controller
 {
+    public function search(Request $request): JsonResponse
+    {
+        $search = trim((string) $request->query('search', ''));
+        $user = $request->user();
+
+        $query = $user->role === 'admin'
+            ? Course::with('user')
+            : $user->courses();
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('title', 'like', '%' . $search . '%')
+                    ->orWhere('code', 'like', '%' . $search . '%')
+                    ->orWhere('description', 'like', '%' . $search . '%');
+            });
+        }
+
+        $courses = $query->latest()->get();
+
+        return response()->json([
+            'courses' => $courses,
+        ]);
+    }
+
     public function index(Request $request): View
     {
         $user = $request->user();
